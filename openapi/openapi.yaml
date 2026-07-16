@@ -1,0 +1,125 @@
+openapi: 3.1.0
+info:
+  title: Journal Service API
+  description: Веб-сервис для выборки записей журнала событий из PostgreSQL
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Проверка работоспособности сервиса
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /journal:
+    get:
+      summary: Получить записи журнала с уровнем важности и временем больше указанных
+      operationId: getJournalEntries
+      parameters:
+        - name: level
+          in: query
+          required: true
+          description: Минимальный (исключительно) уровень важности, целое число от 0 до 5
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+        - name: time
+          in: query
+          required: true
+          description: Минимальное (исключительно) время события. Поддерживается ISO-8601 (например, 2026-07-01T00:00:00Z) или unix epoch в секундах
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список записей журнала (не более 10 строк)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalResponse'
+        '400':
+          description: Некорректные параметры запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /journal/stream:
+    get:
+      summary: Асинхронная выдача записей журнала через Server-Sent Events
+      operationId: streamJournalEntries
+      parameters:
+        - name: level
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+        - name: time
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Поток событий в формате text/event-stream. Каждая запись журнала передаётся отдельным событием "journal", завершающееся событие имеет имя "done"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: Некорректные параметры запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    JournalEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        time:
+          type: string
+        level:
+          type: integer
+          minimum: 0
+          maximum: 5
+        message:
+          type: string
+      required:
+        - id
+        - time
+        - level
+        - message
+    JournalResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalEntry'
+      required:
+        - count
+        - items
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
